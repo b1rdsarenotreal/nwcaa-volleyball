@@ -26,11 +26,12 @@ here aren't ported there, or theirs here, unless the owner asks.
   other six are drawn (`tools/nwcaa_conf_logos.py`, `img/conf/`).
 - The commissioner's founding-list changes (`js/founding.js`): the hub's
   Membership page keeps changes in IndexedDB `nwcaa-realignment`, key
-  'directory'. `loadFounding` reads it at boot (never creating the
-  database); `seedTeams`/`conferencesFor` put it on top of data.js (moves,
+  'directory'. `loadFounding` reads it at boot and whenever the tab
+  comes back into view (never creating the database); `seedTeams`/`conferencesFor` put it on top of data.js (moves,
   looks, new schools at `NEW_SCHOOL_RATING`, schools out with no conference
   or no volleyball). `alignmentId()` is `ALIGNMENT` plus its fingerprint,
-  so an unstarted dynasty picks up later changes (`applyAlignment`).
+  so an unstarted dynasty picks up later changes (`applyAlignment`; schools
+  the list brought in and later deleted leave again, `league.foundingJoined`).
 - Pick lists (`js/nwcaa-schools.js`): `NWCAA_SCHOOLS` (every founding school
   with its sports), `NWCAA_CONFERENCES`, `NWCAA_PROGRAMS` (arena and coach
   of each volleyball school). Realignment plans come from the hub

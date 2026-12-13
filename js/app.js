@@ -1,13 +1,13 @@
 // App shell: loading the dynasty, the top bar, and page routing.
 
-import { loadLeague, saveLeague, currentSide } from './store.js?v=20261213131323';
-import { loadLogoTable } from './logos.js?v=20261213131323';
-import { loadFounding } from './founding.js?v=20261213131323';
-import { newLeague, afterChange, migrateLeague } from './league.js?v=20261213131323';
-import { ctx, app, cache, persist, esc, seasonLabel } from './ui.js?v=20261213131323';
-import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261213131323';
-import { renderRecords } from './views-records.js?v=20261213131323';
-import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261213131323';
+import { loadLeague, saveLeague, currentSide } from './store.js?v=20261213140451';
+import { loadLogoTable } from './logos.js?v=20261213140451';
+import { loadFounding } from './founding.js?v=20261213140451';
+import { newLeague, afterChange, migrateLeague } from './league.js?v=20261213140451';
+import { ctx, app, cache, persist, esc, seasonLabel } from './ui.js?v=20261213140451';
+import { renderHome, renderSchedule, renderStandings, renderRankings, renderPostseason, resetSeasonUi } from './views-season.js?v=20261213140451';
+import { renderRecords } from './views-records.js?v=20261213140451';
+import { renderTeams, renderTeamPage, renderConferences, renderConferencePage, renderHistory, renderSettings, renderOffseason, renderCoaches, renderCoachPage } from './views-league.js?v=20261213140451';
 
 const VIEWS = { home: 'Home', schedule: 'Schedule', standings: 'Standings', rankings: 'Rankings', postseason: 'Postseason', offseason: 'Offseason', teams: 'Teams', coaches: 'Coaches', conferences: 'Conferences', history: 'History', records: 'Records', settings: 'Settings' };
 const SUBVIEWS = { team: 'teams', conference: 'conferences', coach: 'coaches' };
@@ -66,6 +66,15 @@ async function boot() {
   ctx.league = league;
   afterChange(league.seasons[league.currentYear]);
   render();
+  // Back from NWCAA Dynasty (its Membership page): read the founding list
+  // again, and a dynasty whose first season hasn't started takes the changes.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !ctx.league) return;
+    await loadFounding();
+    const L = ctx.league;
+    migrateLeague(L);
+    if (L.migrated) { delete L.migrated; await saveLeague(L); afterChange(L.seasons[L.currentYear]); render(); }
+  });
   // Logos load in the background; redraw once they're in.
   loadLogoTable().then(() => render());
 }

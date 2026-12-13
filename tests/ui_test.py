@@ -36,6 +36,18 @@ with sync_playwright() as p:
     pg.on("console", lambda m: m.type == "error" and "ERR_" not in m.text and "fonts.g" not in m.text and errors.append(f"console: {m.text}"))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(U); pg.wait_for_selector(".kpis")
+    # Back from NWCAA Dynasty with a school added to the founding list: the
+    # unstarted dynasty takes it without a reload (and lets it go again).
+    def put_dir(d):
+        pg.evaluate("""d => new Promise(res => { const r = indexedDB.open('nwcaa-realignment', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(d, 'directory'); t.oncomplete = () => { r.result.close(); res(); }; }; })""", d)
+        pg.evaluate("Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))")
+        pg.wait_for_timeout(1500)
+    put_dir({"schools": {"Gonzaga Tech": {"abbr": "GT", "mascot": "Owls", "city": "Spokane, Wash.", "color": "#123456", "altColor": "#ffffff", "conference": "Big East", "sports": ["w-volleyball"]}}, "conferences": {}})
+    t = visit(pg, "#/teams")
+    assert "Gonzaga Tech" in t, "the founding list's new school joins the unstarted dynasty"
+    put_dir({"schools": {}, "conferences": {}})
+    t = visit(pg, "#/teams")
+    assert "Gonzaga Tech" not in t, "and leaves it again"
     for h in ["#/home", "#/schedule", "#/standings", "#/rankings", "#/postseason", "#/teams", "#/coaches", "#/conferences", "#/history", "#/records", "#/settings", "#/team/Texas", "#/conference/Big%20Ten"]:
         visit(pg, h, "a-" + h.strip("#/").replace("/", "-").replace("%20", "_"))
     t = visit(pg, "#/teams")
