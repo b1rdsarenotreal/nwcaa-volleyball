@@ -1,16 +1,16 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261213184850';
-import { logoFor } from './logos.js?v=20261213184850';
-import { LOGO_ALIASES } from './data.js?v=20261213184850';
-import { ovr, winProbability } from './sim.js?v=20261213184850';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261213184850';
-import { latestPoll, pollRankMap } from './polls.js?v=20261213184850';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, estimateHE } from './league.js?v=20261213184850';
-import { regWeeksOf, shownSeed, regionalSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261213184850';
-import { DAY_ORDER } from './schedule.js?v=20261213184850';
-import { esc } from './util.js?v=20261213184850';
+import { saveLeague } from './store.js?v=20261213195025';
+import { logoFor } from './logos.js?v=20261213195025';
+import { LOGO_ALIASES } from './data.js?v=20261213195025';
+import { ovr, winProbability } from './sim.js?v=20261213195025';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261213195025';
+import { latestPoll, pollRankMap } from './polls.js?v=20261213195025';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, estimateHE } from './league.js?v=20261213195025';
+import { regWeeksOf, shownSeed, regionalSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261213195025';
+import { DAY_ORDER } from './schedule.js?v=20261213195025';
+import { esc } from './util.js?v=20261213195025';
 
 // Logo files in this app (img/conf/) carry this release's version, like the
 // scripts do, so a redrawn logo shows right away instead of a cached copy.
@@ -253,39 +253,67 @@ function gameTop(s, g, close = false, short = !close) {
 // poll), and the field with a box score link (or the favorite and a sim
 // button before the game) underneath.
 export function gameCard(g) {
-  // The scoreboard card (the AAU look, Nov. 2026, now in NWCAA colors): the conference's color in
-  // a bar across the top and its logo leading the header, then a row per
-  // team (logo, poll rank or seed, name, the points in each set, the sets
-  // won; the loser's row fades), and the field with a box score link (or
-  // the favorite and a sim button before the match) underneath.
+  // The scoreboard card (design D, the owner's pick, Dec. 2026): a strip
+  // across the top in the conference's color with its logo and name on a
+  // conference match (a plain strip with the event on any other), the status
+  // at its right; a row per team (logo, poll rank or seed, name, and under it
+  // the record, overall and in conference; the points of each set, the set's
+  // winner darker, and the sets won; the loser's row fades); the court, the
+  // favorite and Sim (or Box score) underneath.
   const s = S(), fin = isFinal(g);
   const where = venueText(s, g);
   const conf = gameConf(s, g);
-  const tag = conf && g.type === 'regular' ? '' : gameTag(g, true);
+  const confName = c => (/conference/i.test(c) ? c : `${c} Conference`);
+  const tag = conf ? (g.type === 'conf' ? gameTag(g, true) || `${esc(conf)} Tournament` : esc(confName(conf))) : gameTag(g, true) || 'Non-conference';
   // Always at least three set columns, so an upcoming match (no sets yet)
   // keeps the same rows as a finished one.
   const n = Math.max(3, g.homeLine?.length || 0, g.awayLine?.length || 0);
   const w = fin ? winnerOf(g) : null;
   const ranks = fin ? cache.ranksAt(g.week) : cache.ranks();
-  const row = (t, line, R) => {
+  const row = (t, line, other, R) => {
     const info = teamInfo(t), seed = seedOf(g, t), poll = showsRank(g.type) ? ranks[t] : null;
     const cls = fin ? (w === t ? 'win' : w ? 'loss' : '') : '';
+    const cell = i => {
+      if (!fin || !line || i >= line.length || line[i] === null) return '<span class="sc-q"></span>';
+      return `<span class="sc-q${line[i] > (other?.[i] ?? -1) ? ' won' : ''}">${line[i]}</span>`;
+    };
     return `<div class="sc-row ${cls}" style="--n:${n}">
-      <a class="sc-logo" href="${t ? teamHref(t) : '#'}" title="${esc(t || '')}">${logoImg(info, 32)}</a>
-      <span class="sc-name">${poll ? `<span class="sc-rk" title="Poll ranking">${poll}</span>` : ''}${seed ? `<span class="sc-seed" title="Seed">${seed}</span>` : ''}<a class="team-link" href="${t ? teamHref(t) : '#'}">${esc(t || 'TBD')}</a>${!fin && t ? `<span class="sc-rec">${recordAt(t, g)}</span>` : ''}</span>
-      ${Array.from({ length: n }, (_, i) => `<span class="sc-q">${fin && line && i < line.length && line[i] !== null ? line[i] : ''}</span>`).join('')}
+      <a class="sc-logo" href="${t ? teamHref(t) : '#'}" title="${esc(t || '')}">${logoImg(info, 30)}</a>
+      <span class="sc-who"><span class="sc-name">${poll ? `<span class="sc-rk" title="Poll ranking">${poll}</span>` : ''}${seed ? `<span class="sc-seed" title="Seed">${seed}</span>` : ''}<a class="team-link" href="${t ? teamHref(t) : '#'}">${esc(t || 'TBD')}</a></span>${t && s.teams[t] ? `<span class="sc-rec">${recordLine(t, g)}</span>` : ''}</span>
+      ${Array.from({ length: n }, (_, i) => cell(i)).join('')}
       <span class="sc-score">${fin ? R : ''}</span></div>`;
   };
   let right;
   if (fin) right = '<span class="sc-link">Box score</span>';
   else {
     const fav = favorite(s, g);
-    right = `${fav ? `<span class="ga-fav" title="Win probability">${fav}</span>` : ''}${s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm" data-simgame="${g.id}" title="Simulate this match and save the result">🎲 Sim</button>` : ''}`;
+    right = `${fav ? `<span class="ga-fav" title="Win probability">${fav}</span>` : ''}${s.teams[g.home] && s.teams[g.away] ? `<button class="btn sm sc-sim" data-simgame="${g.id}" title="Simulate this match and save the result">Sim</button>` : ''}`;
   }
   return `<div class="game sc ${fin ? 'final' : 'upcoming'}${conf ? ' conf-game' : ''}" style="--cc:${esc(conf ? confColor(conf) : '#24103d')}" data-game="${g.id}" tabindex="0">
-    <div class="sc-top">${conf ? `<a class="sc-conf" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' match'}">${confLogo(conf, 24)}</a>` : ''}<span class="sc-status"><b>${fin ? esc(gameStatus(g)).toUpperCase() : 'UPCOMING'}</b> · ${esc(g.day)}</span>${tag ? `<span class="sc-tag">${tag}</span>` : ''}</div>
-    <div class="sc-body">${row(g.away, g.awayLine, g.awayR)}${row(g.home, g.homeLine, g.homeR)}</div>
+    <div class="sc-top">${conf ? `<a class="sc-conf" href="${confHref(conf)}" title="${esc(conf)}${g.type === 'conf' ? ' Tournament' : ' match'}">${confLogo(conf, 22)}</a>` : ''}<span class="sc-tag">${tag}</span><span class="sc-status">${fin ? esc(gameStatus(g)).toUpperCase() : esc(String(g.day || '')).toUpperCase()}</span></div>
+    <div class="sc-body">${row(g.away, g.awayLine, g.homeLine, g.awayR)}${row(g.home, g.homeLine, g.awayLine, g.homeR)}</div>
     <div class="sc-foot"><span class="sc-where">${esc(where)}</span>${right}</div></div>`;
+}
+
+// A team's record through this match (it included, once played): overall,
+// then in conference with the conference's short name.
+function recordLine(t, g) {
+  const s = S(), team = s.teams[t];
+  cache._tg ||= {};
+  const list = (cache._tg[t] ||= s.games.filter(x => isFinal(x) && (x.home === t || x.away === t)).sort((a, b) => a.week - b.week || a.order - b.order || a.id - b.id));
+  const key = x => [x.week, x.order, x.id];
+  const before = (a, b) => { const A = key(a), B = key(b); for (let k = 0; k < 3; k++) if (A[k] !== B[k]) return A[k] < B[k]; return false; };
+  let w = 0, l = 0, cw = 0, cl = 0;
+  for (const x of list) {
+    if (x !== g && !before(x, g)) continue;
+    const won = winnerOf(x) === t;
+    won ? w++ : l++;
+    if (x.type === 'regular' && x.confGame) won ? cw++ : cl++;
+  }
+  // The conference record once the team's conference play has begun (or
+  // on a conference match), so September cards don't all read 0-0.
+  const c = team?.conference, showConf = c && (cw + cl > 0 || (g.type === 'regular' && g.confGame));
+  return `${w}-${l}${showConf ? ` · ${cw}-${cl} ${esc(confInfo(c).abbr || c)}` : ''}`;
 }
 
 // The read-only box score for a played game; "Edit score" opens the editor.
