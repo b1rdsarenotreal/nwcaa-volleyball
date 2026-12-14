@@ -1278,7 +1278,7 @@ h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .season-picker select { background: rgba(255,255,255,.1); }
 
 /* Scoreboard cards, design D (the owner's pick, Dec. 2026): the conference's
-   color fills the top strip of a conference match; round logos; the record
+   color fills the top strip of a conference match; square logos; the record
    under each name; set points with the set's winner darker; sets won kept
    modest (the owner: the score line shouldn't outsize the rest). */
 .games { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
@@ -1293,8 +1293,8 @@ h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .sc-body { padding: 12px 14px 8px; gap: 10px; }
 .sc-row { grid-template-columns: 40px minmax(0, 1fr) repeat(var(--n), 24px) 26px; gap: 8px; }
 .sc-row.loss { opacity: .55; }
-.sc-logo { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; }
-.sc-logo .tbadge { border-radius: 50%; }
+.sc-logo { width: 40px; height: 40px; border-radius: 8px; overflow: hidden; }
+.sc-logo .tbadge { border-radius: 8px; }
 .sc-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sc-name { font: 700 16px var(--body); align-items: baseline; }
 .sc-rk { color: var(--accent); font: 700 14px var(--mono); }

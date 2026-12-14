@@ -83,7 +83,7 @@ here aren't ported there, or theirs here, unless the owner asks.
 - Match cards (`gameCard` in `js/ui.js`, design D, the owner's pick, Dec. 2026):
   a conference match's top strip is filled with the conference's color, its
   logo and "<Name> Conference"; any other match's strip is plain with the
-  event. Round team logos, the poll rank, and under each name the record
+  event. Square team logos, the poll rank, and under each name the record
   (`recordLine`: overall, then the conference record once conference play
   has begun). Set points with each set's winner darker and a modest sets-won
   number (the owner: the score line shouldn't outsize the rest); the status
