@@ -56,15 +56,21 @@ with sync_playwright() as p:
     # Enter a score by hand: set scores, sets won worked out, a bad set refused.
     visit(pg, "#/schedule")
     pg.locator(".game[data-game]").first.click(); pg.wait_for_timeout(200)
+    assert pg.locator('input[data-side="away"][data-inn]').count() == 5, "all five sets are there to fill in"
     for side, vals in (("away", ["20", "25", "18", "23"]), ("home", ["25", "23", "25", "25"])):
-        pg.click("#m-addinn") if side == "away" else None
         for i, v in enumerate(vals): pg.fill(f'input[data-side="{side}"][data-inn="{i}"]', v)
     pg.dispatch_event('input[data-side="home"][data-inn="3"]', "input")
     assert pg.locator("#m-home-R").inner_text() == "3" and pg.locator("#m-away-R").inner_text() == "1"
     shot(pg, "b-editor")
     pg.fill('input[data-side="home"][data-inn="3"]', "24"); pg.click("#m-save"); pg.wait_for_timeout(150)
     assert "isn't a finished set" in pg.locator("#toast").inner_text()
-    pg.fill('input[data-side="home"][data-inn="3"]', "25"); pg.click("#m-save"); pg.wait_for_timeout(200)
+    # A fifth set after the match is over is refused; left blank, it's fine.
+    pg.fill('input[data-side="home"][data-inn="3"]', "25")
+    pg.fill('input[data-side="away"][data-inn="4"]', "15"); pg.fill('input[data-side="home"][data-inn="4"]', "10")
+    pg.click("#m-save"); pg.wait_for_timeout(150)
+    assert "Leave set 5" in pg.locator("#toast").inner_text(), pg.locator("#toast").inner_text()
+    pg.fill('input[data-side="away"][data-inn="4"]', ""); pg.fill('input[data-side="home"][data-inn="4"]', "")
+    pg.click("#m-save"); pg.wait_for_timeout(200)
     assert "saved" in pg.locator("#toast").inner_text()
     pg.locator(".game.final[data-game]").first.click(); pg.wait_for_timeout(200)
     assert "Sets" in pg.locator("dialog").inner_text()

@@ -1,16 +1,16 @@
 // Shared UI state and pieces used by every page: the league, saving,
 // team labels and logos, game cards, and the game editor.
 
-import { saveLeague } from './store.js?v=20261213140451';
-import { logoFor } from './logos.js?v=20261213140451';
-import { LOGO_ALIASES } from './data.js?v=20261213140451';
-import { ovr, winProbability } from './sim.js?v=20261213140451';
-import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261213140451';
-import { latestPoll, pollRankMap } from './polls.js?v=20261213140451';
-import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, estimateHE } from './league.js?v=20261213140451';
-import { regWeeksOf, shownSeed, regionalSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261213140451';
-import { DAY_ORDER } from './schedule.js?v=20261213140451';
-import { esc } from './util.js?v=20261213140451';
+import { saveLeague } from './store.js?v=20261213184850';
+import { logoFor } from './logos.js?v=20261213184850';
+import { LOGO_ALIASES } from './data.js?v=20261213184850';
+import { ovr, winProbability } from './sim.js?v=20261213184850';
+import { records, isFinal, winnerOf, sameConf } from './standings.js?v=20261213184850';
+import { latestPoll, pollRankMap } from './polls.js?v=20261213184850';
+import { afterChange, applyResult, clearResult, simResult, deleteGame, weekName, estimateHE } from './league.js?v=20261213184850';
+import { regWeeksOf, shownSeed, regionalSeed, mcwsVenue, gameVenue } from './postseason.js?v=20261213184850';
+import { DAY_ORDER } from './schedule.js?v=20261213184850';
+import { esc } from './util.js?v=20261213184850';
 
 // Logo files in this app (img/conf/) carry this release's version, like the
 // scripts do, so a redrawn logo shows right away instead of a cached copy.
@@ -403,7 +403,9 @@ function editGame(id, { isNew = false } = {}) {
   // Kills and errors that came from a simulation or an estimate (not typed
   // in) are cleared when the set scores change, so they get estimated again.
   let autoHE = g.source === 'sim' || !!g.heEstimated;
-  let n = isFinal(g) ? Math.max(g.homeLine.length, g.awayLine.length) : 3;
+  // All five sets are always shown; the ones a match didn't need stay blank
+  // (the owner's ask, Dec. 2026).
+  const n = 5;
   const regular = g.type === 'regular';
   const cellVal = (arr, i) => (isFinal(g) && i < arr.length ? (arr[i] === null ? '' : arr[i]) : '');
 
@@ -420,9 +422,8 @@ function editGame(id, { isNew = false } = {}) {
       <div class="row"><label class="check"><input type="checkbox" id="m-neutral" ${g.neutral ? 'checked' : ''}> Neutral site</label>
         <label class="check"><input type="checkbox" id="m-conf" ${g.confGame ? 'checked' : ''}> Conference match</label></div>` : ''}
       <div class="table-wrap"><div class="lsgrid" id="m-grid"></div></div>
-      <div class="row"><button class="btn sm" id="m-addinn">+ Set</button><button class="btn sm" id="m-delinn">− Set</button>
-        <button class="btn sm" id="m-est" title="Fill kills and errors from the set scores">🏐 Estimate K &amp; E</button>
-        <span class="small muted">Enter each set's points. Best of five: sets 1–4 to 25, the fifth to 15, won by two. Kills and errors left blank are estimated from the set scores when you save.</span></div>
+      <div class="row"><button class="btn sm" id="m-est" title="Fill kills and errors from the set scores">🏐 Estimate K &amp; E</button>
+        <span class="small muted">Enter each set's points and leave the sets the match didn't need blank. Best of five: sets 1–4 to 25, the fifth to 15, won by two. Kills and errors left blank are estimated from the set scores when you save.</span></div>
       <div id="m-preview"></div>
     </div>
     <div class="modal-foot">
@@ -509,8 +510,6 @@ function editGame(id, { isNew = false } = {}) {
     $('#m-home', modal).onchange = onTeams; $('#m-away', modal).onchange = onTeams;
     $('#m-neutral', modal).onchange = refresh;
   }
-  $('#m-addinn', modal).onclick = () => { readGrid(); if (n < 5) n++; drawGrid(); };
-  $('#m-delinn', modal).onclick = () => { readGrid(); if (n > 3) { n--; values.home.length = Math.min(values.home.length, n); values.away.length = Math.min(values.away.length, n); } drawGrid(); };
   $$('[data-x]', modal).forEach(b => (b.onclick = () => modal.close()));
   if ($('#m-back', modal)) $('#m-back', modal).onclick = () => openGame(g.id);
   modal.onclose = () => {
@@ -522,7 +521,6 @@ function editGame(id, { isNew = false } = {}) {
     const t = cur();
     if (!t.home || !t.away || t.home === t.away) return toast('Pick two different teams first.', true);
     const res = simResult(s, { ...g, ...t });
-    n = Math.max(res.homeLine.length, res.awayLine.length);
     values.away = res.awayLine.map(v => (v === null ? '' : v));
     values.home = res.homeLine.map(v => (v === null ? '' : v));
     Object.assign(values, { awayH: res.away.H, awayE: res.away.E, homeH: res.home.H, homeE: res.home.E });
@@ -542,19 +540,23 @@ function editGame(id, { isNew = false } = {}) {
     const t = cur();
     if (!t.home || !t.away) return toast('Pick both teams.', true);
     if (t.home === t.away) return toast("A team can't play itself.", true);
-    const away = values.away.slice(0, n), home = values.home.slice(0, n);
-    while (away.length < n) away.push(''); while (home.length < n) home.push('');
-    if (away.some(v => !num(v)) || home.some(v => !num(v))) return toast('Fill in both teams\' points for every set.', true);
+    // The sets played: up to the last one with anything typed in.
+    const blank = v => v == null || String(v).trim() === '';
+    let used = 0;
+    for (let i = 0; i < n; i++) if (!blank(values.away[i]) || !blank(values.home[i])) used = i + 1;
+    const away = values.away.slice(0, used), home = values.home.slice(0, used);
+    while (away.length < used) away.push(''); while (home.length < used) home.push('');
+    if (away.some(v => !num(v)) || home.some(v => !num(v))) return toast('Fill in both teams\' points for every set played (leave only the sets after the match ended blank).', true);
     for (const k of ['awayH', 'awayE', 'homeH', 'homeE']) if (values[k] !== '' && !num(values[k])) return toast('Kills and errors must be whole numbers.', true);
     const awayLine = away.map(Number), homeLine = home.map(Number);
     let hr = 0, ar = 0;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < used; i++) {
       const to = i === 4 ? 15 : 25, x = homeLine[i], y = awayLine[i], hi = Math.max(x, y), lo = Math.min(x, y);
-      if (hr === 3 || ar === 3) return toast(`The match was over after set ${i}. Remove the extra set.`, true);
+      if (hr === 3 || ar === 3) return toast(`The match was over after set ${i}. Leave set ${i + 1}${i + 1 < n ? ' and later' : ''} blank.`, true);
       if (hi < to || hi - lo < 2 || (hi > to && hi - lo !== 2)) return toast(`Set ${i + 1} isn't a finished set: it goes to ${to}, won by two (${to + 4}-${to + 2} is fine, ${to + 4}-${to} isn't).`, true);
       x > y ? hr++ : ar++;
     }
-    if (hr < 3 && ar < 3) return toast(`Nobody has won three sets yet. ${n < 5 ? 'Add a set.' : ''}`, true);
+    if (hr < 3 && ar < 3) return toast(`Nobody has won three sets yet. ${used < n ? `Fill in set ${used + 1}.` : ''}`, true);
     return { t, homeLine, awayLine, hr, ar };
   };
   // Fill kills and errors from the set scores: all four, or only the blank ones.

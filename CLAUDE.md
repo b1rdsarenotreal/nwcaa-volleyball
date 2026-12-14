@@ -80,6 +80,9 @@ here aren't ported there, or theirs here, unless the owner asks.
   (`renderBoard`). Now in the NWCAA colors and fonts (above); it was navy and gold, Oswald, Saira Condensed,
   Inter.
 - On-screen text says "match", not "game".
+- Entering a score (`openGame` in `js/ui.js`): all five set columns are
+  always shown; sets after the match ended are left blank and dropped on save
+  (the owner's ask, Dec. 2026). No + Set / − Set buttons.
 - Invitationals: no team plays a match outside its event in the middle of
   it, away or at home (the owner's rule, Nov. 2026). In a three-team event
   the host sits out the middle day and rests; teams sitting out the first
